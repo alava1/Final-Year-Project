@@ -1,82 +1,76 @@
+import argparse
 import csv
 import os
-import sys
+import statistics
 
 
 RESULTS_FILE = "results/experiment_results.csv"
 
 
 def load_results(file_path):
-    """Load experimental results from CSV."""
-
     if not os.path.exists(file_path):
-        print("Error: Experimental results not found.")
-        print("Run src.train before evaluating the results.")
-        sys.exit(1)
-
-    with open(file_path, "r", newline="") as file:
-        reader = csv.DictReader(file)
-        return list(reader)
+        raise FileNotFoundError(
+            f"Results file not found: {file_path}. Run the training script first."
+        )
+    with open(file_path, "r", newline="", encoding="utf-8") as file:
+        return list(csv.DictReader(file))
 
 
-def analyse_results(results):
-    """Compare structured and random learning conditions."""
+def analyse_results(rows):
+    test_rows = [
+        row for row in rows
+        if row.get("record_type") == "test" and row.get("test_accuracy") not in ("", None)
+    ]
+    if not test_rows:
+        raise ValueError("No final held-out test records found in the results file.")
 
-    conditions = ["Structured", "Random"]
+    print("\nHELD-OUT TEST PERFORMANCE")
+    print("=" * 58)
+    grouped = {}
+    for row in test_rows:
+        grouped.setdefault(row["condition"], []).append(float(row["test_accuracy"]))
 
-    for condition in conditions:
-
-        condition_results = [
-            row for row in results
-            if row["condition"] == condition
-        ]
-
-        if not condition_results:
-            print(f"No results found for {condition}.")
+    for condition in ("Structured", "Random"):
+        values = grouped.get(condition, [])
+        if not values:
+            print(f"{condition}: no test records")
             continue
-
-        final_result = max(
-            condition_results,
-            key=lambda row: int(row["epoch"])
-        )
-
-        best_result = max(
-            condition_results,
-            key=lambda row: float(row["test_accuracy"])
-        )
-
-        print(f"\n{condition.upper()} LEARNING")
-        print("-" * 40)
-
+        mean = statistics.mean(values)
+        spread = statistics.stdev(values) if len(values) > 1 else 0.0
         print(
-            "Final Test Accuracy: "
-            f"{float(final_result['test_accuracy']):.2f}%"
+            f"{condition}: {mean:.2f}% mean accuracy "
+            f"(SD {spread:.2f}, n={len(values)})"
         )
+        for row in sorted(
+            [r for r in test_rows if r["condition"] == condition],
+            key=lambda item: int(item["seed"])
+        ):
+            print(
+                f"  seed {row['seed']}: {float(row['test_accuracy']):.2f}% "
+                f"(selected epoch {row['selected_epoch']})"
+            )
 
-        print(
-            "Final Test Loss: "
-            f"{float(final_result['test_loss']):.4f}"
-        )
-
-        print(
-            "Best Test Accuracy: "
-            f"{float(best_result['test_accuracy']):.2f}%"
-        )
-
-        print(
-            "Best Accuracy Epoch: "
-            f"{best_result['epoch']}"
-        )
+    paired = {}
+    for row in test_rows:
+        paired.setdefault(int(row["seed"]), {})[row["condition"]] = float(row["test_accuracy"])
+    differences = [
+        values["Structured"] - values["Random"]
+        for values in paired.values()
+        if "Structured" in values and "Random" in values
+    ]
+    if differences:
+        mean_difference = statistics.mean(differences)
+        spread = statistics.stdev(differences) if len(differences) > 1 else 0.0
+        print("\nPaired difference (Structured - Random): "
+              f"{mean_difference:+.2f} percentage points (SD {spread:.2f})")
+    print("\nInterpret differences cautiously; report the number of seeds and variability.")
 
 
 def main():
-
-    print("OBJECT RECOGNITION EXPERIMENT ANALYSIS")
-    print("=" * 45)
-
-    results = load_results(RESULTS_FILE)
-
-    analyse_results(results)
+    parser = argparse.ArgumentParser(description="Summarise final experimental test results.")
+    parser.add_argument("--input", default=RESULTS_FILE)
+    args = parser.parse_args()
+    analyse_results(load_results(args.input))
 
 
 if __name__ == "__main__":
