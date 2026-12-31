@@ -1,139 +1,71 @@
 # Research Methodology
 
-## 1. Introduction
+## 1. Research Design
 
-This study investigates how the order of visual information presentation influences object recognition performance in artificial neural networks.
+This study uses a controlled computational experiment to examine whether the order of image presentation during supervised training affects the object-recognition performance of a convolutional neural network. The term *infant-like* describes the inspiration for comparing organised and less organised exposure sequences. The experiment is not a model of infant cognition and cannot establish how human infants learn.
 
-The research draws inspiration from early visual learning experiences and explores whether structured exposure to visual information produces different learning outcomes from randomly ordered exposure.
+## 2. Dataset
 
-The investigation is conducted computationally using a convolutional neural network (CNN).
+The experiment uses CIFAR-10: 60,000 labelled colour images (50,000 training and 10,000 test images), across ten classes, at 32 × 32 pixels. The training partition is divided once into a class-stratified 90% training subset and 10% validation subset using a fixed split seed (2025). The official 10,000-image test partition remains held out until checkpoint selection is complete.
 
-## 2. Research Design
+The same split, preprocessing and test examples are used for both conditions and all repeated seeds. Images are converted to tensors and normalised using the established CIFAR-10 channel statistics. No augmentation is applied in this baseline experiment.
 
-The study adopts an experimental comparative research design.
+## 3. Experimental Conditions
 
-Two experimental conditions are established:
+### 3.1 Structured presentation
 
-### 2.1 Structured Visual Presentation
+Training examples are ordered by class label, producing class-grouped sequences. The ordering is applied only to the training partition. Validation and test examples are not reordered.
 
-Images are arranged according to their respective object categories before being presented to the neural network.
+### 3.2 Random presentation
 
-This creates organised sequences in which images belonging to the same category appear together.
+The same training examples are permuted using a seeded random permutation. A distinct reproducible permutation is generated for each experimental seed.
 
-### 2.2 Random Visual Presentation
+The conditions differ in the sequence in which the training examples are encountered. Because class-grouped ordering also creates class-homogeneous mini-batches, the experiment tests this particular ordering/batch-composition treatment; it does not isolate every possible meaning of structured visual exposure.
 
-Images are shuffled using a random ordering procedure before being presented to the neural network.
+## 4. Model
 
-This condition provides a comparison against structured visual exposure.
+A convolutional neural network is implemented in PyTorch. It contains three convolutional blocks with 32, 64 and 128 channels, Group Normalisation, ReLU activation and max pooling, followed by fully connected classification layers and dropout. Group Normalisation is used instead of Batch Normalisation to avoid batch-level running statistics being directly influenced by the class composition of each mini-batch.
 
-## 3. Dataset
+The same architecture and optimiser settings are used in both conditions. The loss function is cross-entropy and the optimiser is Adam with learning rate 0.001.
 
-The CIFAR-10 dataset is used for the initial experiments.
+## 5. Controls and Repeated Runs
 
-It contains 60,000 colour images distributed across ten object categories.
+For each seed, model initialisation is reset before each condition is constructed, pairing the initial model weights across structured and random runs. Five seeds are used by default (42–46). The training/validation split is fixed independently of these model/order seeds.
 
-The dataset consists of:
+The following are held constant: dataset split, model architecture, initial weights within each paired seed, preprocessing, batch size, number of epochs, loss function, optimiser and learning rate. Training examples are processed without additional shuffling after the condition-specific ordering has been created. The same condition-specific sequence is repeated each epoch.
 
-- 50,000 training images.
-- 10,000 testing images.
-- 10 object categories.
-- Image dimensions of 32 × 32 pixels.
+## 6. Model Selection and Evaluation
 
-The same dataset is used for both experimental conditions.
+Training loss and accuracy are recorded each epoch. Validation loss and accuracy are calculated each epoch and validation accuracy is used to select the checkpoint. The held-out test set is evaluated only once per condition and seed, after selecting the checkpoint. Test metrics are not used for model selection.
 
-## 4. Model Architecture
+Primary outcome: final held-out test accuracy. Secondary outcomes: validation accuracy/loss trajectories and final test loss. Results are reported per seed and summarised using the mean and standard deviation. The paired difference between conditions is also calculated for seeds shared by both conditions.
 
-A Convolutional Neural Network (CNN) is implemented using PyTorch.
+## 7. Variables
 
-The architecture consists of:
+**Independent variable:** training-image presentation order (class-grouped or seeded random).
 
-- Convolutional layers for visual feature extraction.
-- Batch normalisation for training stability.
-- ReLU activation functions.
-- Max-pooling layers for spatial dimension reduction.
-- Fully connected layers for classification.
-- Dropout for regularisation.
+**Dependent variables:** training and validation loss/accuracy by epoch, selected epoch, and final held-out test loss/accuracy.
 
-The network produces predictions across the ten CIFAR-10 object categories.
+**Controlled variables:** data split, model architecture, paired initialisation, preprocessing, batch size, epochs, optimiser, learning rate and evaluation procedure.
 
-## 5. Experimental Procedure
+## 8. Reproducibility
 
-The experiment follows these stages:
+Python, NumPy and PyTorch random generators are seeded. cuDNN deterministic settings are enabled where available. Hardware and library versions should be recorded when reporting results. Deterministic execution can still vary across hardware and software environments.
 
-1. Download and prepare the CIFAR-10 dataset.
-2. Apply image preprocessing and normalisation.
-3. Generate structured and random image sequences.
-4. Initialise the CNN using controlled random seeds.
-5. Train the model under the structured presentation condition.
-6. Train the model under the random presentation condition.
-7. Evaluate both models using the same test dataset.
-8. Record training and testing metrics.
-9. Generate comparative visualisations.
+Example command:
 
-## 6. Experimental Variables
+```bash
+python -m src.train --epochs 10 --batch-size 128 --seeds 42 43 44 45 46
+python -m src.evaluate
+python -m src.visualization
+```
 
-### Independent Variable
+## 9. Limitations and Interpretation
 
-The image presentation strategy:
+CIFAR-10 is a small-image benchmark and does not represent the complexity, continuity or multimodal nature of natural infant visual experience. Class-grouped presentation is a simplified and strongly class-segregated sequence. Even with Group Normalisation, order can affect optimisation dynamics and the temporal distribution of gradient updates. Findings therefore concern this model, dataset, training setup and ordering manipulation only.
 
-- Structured presentation.
-- Random presentation.
+The experiment is not evidence about biological development, infant perception or human learning. A future extension could compare additional schedules (for example, gradual class mixing) and include controls that separate sequence order from mini-batch class composition.
 
-### Dependent Variables
+## 10. Research Integrity
 
-- Training accuracy.
-- Testing accuracy.
-- Training loss.
-- Testing loss.
-- Learning behaviour across training epochs.
-
-### Controlled Variables
-
-To improve experimental comparability, the following should remain consistent:
-
-- Dataset.
-- CNN architecture.
-- Number of training epochs.
-- Batch size.
-- Optimisation algorithm.
-- Learning rate.
-- Initial model weights.
-- Data preprocessing.
-- Testing dataset.
-
-## 7. Evaluation Metrics
-
-### Classification Accuracy
-
-Measures the percentage of correctly classified images.
-
-Accuracy = (Correct Predictions / Total Predictions) × 100
-
-### Cross-Entropy Loss
-
-Measures the difference between the model's predicted probability distribution and the actual class labels.
-
-Lower loss generally indicates better predictive performance.
-
-## 8. Experimental Reproducibility
-
-Random seeds are used to support reproducibility.
-
-However, a single training run is insufficient to establish a reliable conclusion.
-
-Future experimental runs should use multiple random seeds and report average performance and variability.
-
-## 9. Research Limitations
-
-The study has several limitations:
-
-- CIFAR-10 contains small, labelled images and does not represent the full complexity of natural visual experiences.
-- Class-based image ordering is a simplified representation of structured visual exposure.
-- The CNN architecture does not reproduce the biological mechanisms of infant visual development.
-- Results from artificial neural networks cannot automatically be generalised to human infants.
-
-## 10. Expected Research Contribution
-
-The study aims to provide experimental insight into how the organisation of visual training data may influence artificial object recognition.
-
-It may contribute to further investigations into learning sequences, data presentation strategies, and the development of machine-learning systems.
+No performance values or conclusions are assumed in advance. Report only metrics generated by completed runs. If runs fail or are incomplete, document that fact rather than filling missing values or presenting expected results as findings.
